@@ -61,7 +61,6 @@ jobs:
           if [ ! -f "clang/bin/clang" ]; then
             git clone --depth=1 https://github.com/kdrag0n/proton-clang.git clang
           fi
-          # Remove outdated bundled host binutils so host gcc uses native system ld/as
           rm -f clang/bin/ld clang/bin/as
 
       - name: Build
@@ -81,19 +80,24 @@ jobs:
 
       - name: Package
         run: |
+          echo "SHORT_SHA=$(git rev-parse --short=7 HEAD)" >> $GITHUB_ENV
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
 
           cp anykernel.sh anykernel/anykernel.sh
 
           cp out/arch/arm64/boot/Image.gz anykernel/Image.gz
           cp out/arch/arm64/boot/Image.gz anykernel/image.gz.img
+          
           find out/arch/arm64/boot/dts/qcom/ -name "*.dtb" -exec cat {} + > anykernel/dtb
+          python3 mkdtboimg.py create anykernel/dtbo.img --page_size=4096 out/arch/arm64/boot/dts/qcom/*pyxis*.dtbo
 
           cd anykernel
-          zip -r9 ../pyxis-kernel-$(date +'%Y%m%d').zip * -x .git README.md *placeholder
+          zip -r9 ../pyxis-kernel-$(date +'%Y%m%d')-${SHORT_SHA}.zip * -x .git README.md *placeholder
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: pyxis-kernel
+          name: pyxis-kernel-${{ env.SHORT_SHA }}
           path: pyxis-kernel-*.zip
