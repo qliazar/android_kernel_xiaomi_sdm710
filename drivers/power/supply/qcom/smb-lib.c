@@ -10,6 +10,8 @@
  * GNU General Public License for more details.
  */
 
+#include <linux/kobject.h>
+#include <linux/sysfs.h>
 #include <linux/device.h>
 #include <linux/regmap.h>
 #include <linux/delay.h>
@@ -24,6 +26,31 @@
 #include "battery.h"
 #include "step-chg-jeita.h"
 #include "storm-watch.h"
+
+/* usb fast_charge  */
+static int force_fast_charge = 0;
+
+static ssize_t force_fast_charge_show(struct kobject *kobj,
+		struct kobj_attribute *attr, char *buf)
+{
+	return sprintf(buf, "%d\n", force_fast_charge);
+}
+
+static ssize_t force_fast_charge_store(struct kobject *kobj,
+		struct kobj_attribute *attr, const char *buf, size_t count)
+{
+	if (buf[0] == '1')
+		force_fast_charge = 1;
+	else if (buf[0] == '0')
+		force_fast_charge = 0;
+
+	return count;
+}
+
+static struct kobj_attribute force_fast_charge_attr =
+	__ATTR(force_fast_charge, 0644, force_fast_charge_show, force_fast_charge_store);
+
+static struct kobject *fast_charge_kobj;
 
 #define smblib_err(chg, fmt, ...)		\
 	pr_err("%s: %s: " fmt, chg->name,	\
@@ -722,7 +749,10 @@ static const struct apsd_result *smblib_update_usb_type(struct smb_charger *chg)
 			chg->real_charger_type = apsd_result->pst;
 			chg->usb_psy_desc.type = apsd_result->pst;
 		} else {
-			smblib_set_icl_current(chg, 500000);
+			if (force_fast_charge)
+				smblib_set_icl_current(chg, 900000);
+			else
+				smblib_set_icl_current(chg, 500000);
 		}
 	}
 
@@ -1067,6 +1097,8 @@ static int get_sdp_current(struct smb_charger *chg, int *icl_ua)
 	return rc;
 }
 
+
+
 int smblib_set_icl_current(struct smb_charger *chg, int icl_ua)
 {
 	int rc = 0;
@@ -1097,7 +1129,10 @@ int smblib_set_icl_current(struct smb_charger *chg, int icl_ua)
 			usb_present = val.intval;
 		if (usb_present
 				&& chg->typec_mode == POWER_SUPPLY_TYPEC_NONE)
-			set_sdp_current(chg, 500000);
+			if (force_fast_charge)
+				set_sdp_current(chg, 900000);
+			else
+				set_sdp_current(chg, 500000);
 		else
 			set_sdp_current(chg, 100000);
 		rc = smblib_set_charge_param(chg, &chg->param.usb_icl, icl_ua);
@@ -6441,6 +6476,10 @@ int smblib_init(struct smb_charger *chg)
 		smblib_err(chg, "Unsupported mode %d\n", chg->mode);
 		return -EINVAL;
 	}
+
+	fast_charge_kobj = kobject_create_and_add("fast_charge", kernel_kobj);
+	if (fast_charge_kobj)
+		rc = sysfs_create_file(fast_charge_kobj, &force_fast_charge_attr.attr);
 
 	return rc;
 }
