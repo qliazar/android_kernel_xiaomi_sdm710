@@ -16,6 +16,16 @@
 #include <linux/quotaops.h>
 #include <linux/backing-dev.h>
 #include "internal.h"
+#include <linux/module.h>
+#include <linux/msm_drm_notify.h>
+#include <linux/reboot.h>
+
+bool fsync_enabled = true;
+bool msm_screen_on = false;
+module_param(fsync_enabled, bool, 0644);
+
+static struct notifier_block msm_notify;
+static struct notifier_block reboot_notify;
 
 #define VALID_FLAGS (SYNC_FILE_RANGE_WAIT_BEFORE|SYNC_FILE_RANGE_WRITE| \
 			SYNC_FILE_RANGE_WAIT_AFTER)
@@ -206,12 +216,18 @@ EXPORT_SYMBOL(vfs_fsync_range);
  */
 int vfs_fsync(struct file *file, int datasync)
 {
+	if (!fsync_enabled && msm_screen_on)
+		return 0;
+
 	return vfs_fsync_range(file, 0, LLONG_MAX, datasync);
 }
 EXPORT_SYMBOL(vfs_fsync);
 
 static int do_fsync(unsigned int fd, int datasync)
 {
+	if (!fsync_enabled && msm_screen_on)
+		return 0;
+
 	struct fd f = fdget(fd);
 	int ret = -EBADF;
 
@@ -371,3 +387,45 @@ SYSCALL_DEFINE4(sync_file_range2, int, fd, unsigned int, flags,
 {
 	return sys_sync_file_range(fd, offset, nbytes, flags);
 }
+
+static int msm_screen_listener(struct notifier_block *nb, unsigned long event, void *data) {
+	struct msm_drm_notifier *evdata = data;
+
+	if (!evdata || !evdata->data)
+		return 0;
+
+	if (event == MSM_DRM_EVENT_BLANK) {
+		int *blank = evdata->data;
+
+		if(*blank == MSM_DRM_BLANK_UNBLANK)
+			msm_screen_on = true;
+		else if (*blank == MSM_DRM_BLANK_POWERDOWN) {
+			msm_screen_on = false;
+			if (!fsync_enabled) {
+				wakeup_flusher_threads(0, WB_REASON_SYNC);
+				pr_info("fsync: screen %s\n", msm_screen_on ? "on" : "off");
+			}
+		}
+	}
+	return 0;
+}
+
+static int msm_reboot_listener(struct notifier_block *nb, unsigned long event, void *data) {
+	if (!fsync_enabled) {
+		if (event == SYS_POWER_OFF || event == SYS_RESTART || event == SYS_HALT) {
+			fsync_enabled = true;
+			msm_screen_on = false;
+			wakeup_flusher_threads(0, WB_REASON_SYNC);
+			pr_info("fsync: rebooting\n");
+		}
+	}
+	return 0;
+}
+
+static int __init msm_screen_listener_init(void) {
+	msm_notify.notifier_call = msm_screen_listener;
+	reboot_notify.notifier_call = msm_reboot_listener;
+	register_reboot_notifier(&reboot_notify);
+	return msm_drm_register_client(&msm_notify);
+}
+late_initcall(msm_screen_listener_init);
