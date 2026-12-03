@@ -690,7 +690,6 @@ static void fts_report_event(struct fts_ts_data *data)
 			input_mt_report_slot_state(data->input_dev,
 						MT_TOOL_FINGER, false);
 			data->touchs &= ~BIT(events[i].id);
-			FTS_DEBUG("[B]P%d UP!", events[i].id);
 		}
 	}
 
