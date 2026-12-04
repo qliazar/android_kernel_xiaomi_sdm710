@@ -1,6 +1,7 @@
 #include <dsp/smart_amp.h>
 #include <dsp/q6afe-v2.h>
 #include "tas2562.h"
+#include "tas2562-debug.h"
 
 /*Master Control to Bypass the Smartamp TI CAPIv2 module*/
 static int smartamp_bypass = TAS_FALSE;
