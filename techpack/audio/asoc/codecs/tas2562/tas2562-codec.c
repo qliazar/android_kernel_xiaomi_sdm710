@@ -42,6 +42,7 @@
 #include <sound/tlv.h>
 
 #include "tas2562.h"
+#include "tas2562-debug.h"
 
 #define TAS2562_MDELAY 0xFFFFFFFE
 #define TAS2562_MSLEEP 0xFFFFFFFD
