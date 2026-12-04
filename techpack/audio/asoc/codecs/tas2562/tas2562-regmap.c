@@ -37,6 +37,7 @@
 
 #include "tas2562.h"
 #include "tas2562-codec.h"
+#include "tas2562-debug.h"
 
 static char pICN[] = {0x00, 0x03, 0x46, 0xdc};
 
