@@ -30,6 +30,13 @@ if PM_DEVFREQ
 
 comment "DEVFREQ Governors"
 
+config MSM_DEVFREQ_BOOST
+	bool "MSM devfreq boost"
+	default y
+	help 
+	  Simple devfreq frequency scaling booster driver, that
+	  boosts devfreq on touch to MSM_CPUBW_FREQ value.
+
 config DEVFREQ_GOV_SIMPLE_ONDEMAND
 	tristate "Simple Ondemand"
 	help
