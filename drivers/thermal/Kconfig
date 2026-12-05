@@ -474,6 +474,14 @@ config THERMAL_TSENS
 	  thermal userspace client when a threshold is reached. Warm/Cool
 	  temperature thresholds can be set independently for each sensor.
 
+config MSM_SIMPLE_THERMAL
+	bool "MSM simple thermal driver"
+	depends on THERMAL && CPU_FREQ
+	default y
+	help
+	  Simple polling thermal driver that throttles CPU frequency when
+	  the thermal zone gets hot.
+
 menu "Qualcomm thermal drivers"
 depends on (ARCH_QCOM && OF) || COMPILE_TEST
 source "drivers/thermal/qcom/Kconfig"
