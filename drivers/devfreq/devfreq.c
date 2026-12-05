@@ -27,6 +27,7 @@
 #include <linux/hrtimer.h>
 #include <linux/of.h>
 #include "governor.h"
+#include <linux/msm_devfreq_boost.h>
 
 static struct class *devfreq_class;
 
@@ -277,6 +278,8 @@ int update_devfreq(struct devfreq *devfreq)
 	 * max_freq
 	 * min_freq
 	 */
+
+	freq = max(freq, msm_devfreq_boost_freq_get(devfreq)); 
 
 	if (devfreq->min_freq && freq < devfreq->min_freq) {
 		freq = devfreq->min_freq;
